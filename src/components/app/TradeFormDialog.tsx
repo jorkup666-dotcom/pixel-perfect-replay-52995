@@ -12,6 +12,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { ICT_CONCEPTS, SESSIONS, SETUP_TYPES, TIMEFRAMES } from "@/lib/ict";
 import { tradeFormSchema, uploadScreenshot, type Trade, type TradeFormValues } from "@/lib/trades";
 import { cn } from "@/lib/utils";
+import { StrategyChecklist } from "./StrategyChecklist";
+import { STRATEGIES, EMPTY_CHECKLIST, checklistSnapshot, stateFromSnapshot, type ChecklistState } from "@/lib/strategies";
+import { readChecklist } from "@/lib/use-checklist";
 
 const empty = (): TradeFormValues => ({
   trade_date: new Date().toISOString().slice(0, 10), instrument: "", session: "", direction: "long",
@@ -43,9 +46,10 @@ export function TradeFormDialog({ open, onOpenChange, trade }: { open: boolean; 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [file, setFile] = useState<File | null>(null);
   const [removeShot, setRemoveShot] = useState(false);
+  const [checklist, setChecklist] = useState<ChecklistState>(EMPTY_CHECKLIST);
 
   useEffect(() => {
-    if (open) { setV(trade ? fromTrade(trade) : empty()); setErrors({}); setFile(null); setRemoveShot(false); }
+    if (open) { setV(trade ? fromTrade(trade) : empty()); setErrors({}); setFile(null); setRemoveShot(false); setChecklist(trade ? stateFromSnapshot(trade.checklist) ?? EMPTY_CHECKLIST : readChecklist()); }
   }, [open, trade]);
 
   const set = <K extends keyof TradeFormValues>(k: K, val: TradeFormValues[K]) => setV((p) => ({ ...p, [k]: val }));
@@ -86,6 +90,7 @@ export function TradeFormDialog({ open, onOpenChange, trade }: { open: boolean; 
         take_profit: d.take_profit ? Number(d.take_profit) : null, exit_price: d.exit_price ? Number(d.exit_price) : null,
         result_r: Number(d.result_r), setup_type: d.setup_type, timeframe: d.timeframe,
         notes: d.notes?.trim() || null, ict_concepts: d.ict_concepts, screenshot_path,
+        checklist: checklistSnapshot(checklist.strategyId, checklist.checked) ?? (trade?.checklist ?? {}),
       };
       const { error } = trade
         ? await supabase.from("trades").update(row).eq("id", trade.id)
@@ -167,6 +172,18 @@ export function TradeFormDialog({ open, onOpenChange, trade }: { open: boolean; 
           </div>
           <div className="col-span-full">
             <Field id="notes" error={errors["notes"]} label="Notes"><Textarea id="notes" rows={4} placeholder="Context, execution, emotions, lessons…" value={v.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
+          </div>
+          <div className="col-span-full space-y-4 border-t pt-4">
+            <Label htmlFor="strategy">ICT-strategie</Label>
+            <Select value={checklist.strategyId ?? "none"} onValueChange={(id) => {
+              setChecklist((p) => ({ ...p, strategyId: id === "none" ? null : id }));
+              const strategy = STRATEGIES.find((s) => s.id === id);
+              if (strategy) set("setup_type", strategy.name);
+            }}>
+              <SelectTrigger id="strategy"><SelectValue placeholder="Kies een strategie" /></SelectTrigger>
+              <SelectContent><SelectItem value="none">Geen strategie</SelectItem>{STRATEGIES.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+            </Select>
+            {STRATEGIES.filter((s) => s.id === checklist.strategyId).map((s) => <StrategyChecklist key={s.id} strategy={s} checked={checklist.checked[s.id] ?? {}} onChange={(next) => setChecklist((p) => ({ ...p, checked: { ...p.checked, [s.id]: next } }))} />)}
           </div>
           <DialogFooter className="col-span-full">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>

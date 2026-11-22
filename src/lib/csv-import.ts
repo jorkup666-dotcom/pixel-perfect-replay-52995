@@ -49,7 +49,7 @@ export interface ImportedTrade {
   quantity: number | null; trade_date: string; closed_at: string | null; pnl: number | null; external_id: string;
 }
 
-const num = (s: string | undefined) => { if (s == null) return null; const n = Number(s.replace(/[^0-9.\-]/g, "")); return s.trim() && Number.isFinite(n) ? n : null; };
+const num = (s: string | undefined) => { if (s == null) return null; const n = Number(s.replace(/[^0-9.-]/g, "")); return s.trim() && Number.isFinite(n) ? n : null; };
 const sideOf = (s: string) => (/short|sell/i.test(s) ? "short" : "long") as "long" | "short";
 const isExit = (s: string) => /exit|close/i.test(s);
 const dateOf = (s: string) => { const d = new Date(s.replace(" ", "T")); return isNaN(+d) ? null : d; };
@@ -84,3 +84,58 @@ export function toTrades(rows: string[][], m: Partial<Record<Field, number | und
 
 /** R = P/L divided by the risk amount the user enters per trade. */
 export const rFromPnl = (pnl: number | null, risk: number) => (pnl == null || !(risk > 0) ? 0 : Math.round((pnl / risk) * 100) / 100);
+
+export interface CsvImportFile {
+  id: string;
+  name: string;
+  rows: string[][];
+  mapping: Partial<Record<Field, number | undefined>>;
+  needsMap: boolean;
+  error: string | null;
+}
+
+/** A failed read/parse belongs to its file, not to the entire batch. */
+export async function readCsvFiles(files: { name: string; text: () => Promise<string> }[]): Promise<CsvImportFile[]> {
+  return Promise.all(files.map(async (file, index) => {
+    const result: CsvImportFile = { id: `${index}:${file.name}`, name: file.name, rows: [], mapping: {}, needsMap: false, error: null };
+    try {
+      if (!/\.csv$/i.test(file.name)) throw new Error("Geen CSV-bestand");
+      const text = await file.text();
+      // Quoted CSV cells must have matching quotes, including escaped pairs.
+      if ((text.match(/"/g)?.length ?? 0) % 2 !== 0) throw new Error("Kapot CSV-bestand: onafgesloten aanhalingsteken");
+      result.rows = parseCsv(text.replace(/^\uFEFF/, ""));
+      const headers = result.rows[0];
+      if (!headers || result.rows.length < 2) throw new Error("Dit bestand bevat geen trades");
+      const detection = detectMapping(headers);
+      result.mapping = detection.mapping;
+      // Strategy tester exports may not contain a symbol column.
+      result.needsMap = !detection.confident && !(result.mapping.tradeNo != null && result.mapping.side != null && result.mapping.entry != null && result.mapping.time != null);
+      if (Object.keys(result.mapping).length === 0) throw new Error("Geen trade-kolommen herkend");
+    } catch (error) {
+      result.error = error instanceof Error ? error.message : "Bestand kon niet worden gelezen";
+    }
+    return result;
+  }));
+}
+
+export interface CsvImportResult {
+  file: CsvImportFile;
+  recognized: number;
+  fresh: ImportedTrade[];
+  duplicates: number;
+  error: string | null;
+}
+
+/** Stable file order gives duplicate ownership to the first valid file. */
+export function analyzeCsvFiles(files: CsvImportFile[], existingIds: Iterable<string>): CsvImportResult[] {
+  const known = new Set(existingIds);
+  return files.map((file) => {
+    const trades = file.error || file.needsMap ? [] : toTrades(file.rows.slice(1), file.mapping);
+    const fresh: ImportedTrade[] = [];
+    for (const trade of trades) {
+      if (!known.has(trade.external_id)) { fresh.push(trade); known.add(trade.external_id); }
+    }
+    return { file, recognized: trades.length, fresh, duplicates: trades.length - fresh.length,
+      error: file.error ?? (!file.needsMap && !trades.length ? "Geen geldige trades gevonden (controleer prijzen, datums en orderstatus)" : null) };
+  });
+}

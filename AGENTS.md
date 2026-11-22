@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Keep ICT strategy definitions and checklist snapshots in `src/lib/strategies.ts`; the checklist page and trade form share them so saved outcomes remain consistent.
+- Validate CSV files independently and deduplicate the combined batch in `src/lib/csv-import.ts`; a bad file must not prevent valid files from importing.
