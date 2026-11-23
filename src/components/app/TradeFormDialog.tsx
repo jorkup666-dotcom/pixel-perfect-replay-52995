@@ -15,6 +15,12 @@ import { cn } from "@/lib/utils";
 import { StrategyChecklist } from "./StrategyChecklist";
 import { STRATEGIES, EMPTY_CHECKLIST, checklistSnapshot, stateFromSnapshot, type ChecklistState } from "@/lib/strategies";
 import { readChecklist } from "@/lib/use-checklist";
+import { useServerFn } from "@tanstack/react-start";
+import { readTradeScreenshot } from "@/lib/screenshot.functions";
+import { Sparkles } from "lucide-react";
+
+const AI_FIELD: Record<string, keyof TradeFormValues> = { date: "trade_date", ict_concept: "ict_concepts" };
+const toDataUrl = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(f); });
 
 const empty = (): TradeFormValues => ({
   trade_date: new Date().toISOString().slice(0, 10), instrument: "", session: "", direction: "long",
@@ -30,10 +36,13 @@ const fromTrade = (t: Trade): TradeFormValues => ({
   setup_type: t.setup_type, timeframe: t.timeframe, notes: t.notes ?? "", ict_concepts: t.ict_concepts ?? [],
 });
 
+const UncertainCtx = React.createContext<Set<string>>(new Set());
+
 function Field({ id, label, error, children }: { id: string; label: string; error?: string | undefined; children: React.ReactNode }) {
+  const unsure = React.useContext(UncertainCtx).has(id);
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
+    <div className={cn("space-y-1.5", unsure && "rounded-md p-1.5 ring-1 ring-cyan/60")}>
+      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}{unsure && <span className="ml-1 text-cyan">· controleer (AI onzeker)</span>}</Label>
       {children}
       {error && <p className="text-xs text-loss">{error}</p>}
     </div>
@@ -47,12 +56,47 @@ export function TradeFormDialog({ open, onOpenChange, trade }: { open: boolean; 
   const [file, setFile] = useState<File | null>(null);
   const [removeShot, setRemoveShot] = useState(false);
   const [checklist, setChecklist] = useState<ChecklistState>(EMPTY_CHECKLIST);
+  const [uncertain, setUncertain] = useState<Set<string>>(new Set());
+  const [reading, setReading] = useState(false);
+  const readShot = useServerFn(readTradeScreenshot);
+
+  const analyze = async (f: File) => {
+    if (!f.type.startsWith("image/")) { toast.error("Kies een afbeelding"); return; }
+    if (f.size > 6 * 1024 * 1024) { toast.error("Afbeelding is te groot voor AI-uitlezing (max 6 MB)"); return; }
+    setFile(f); setReading(true);
+    try {
+      const res = await readShot({ data: { image: await toDataUrl(f) } });
+      if (!res.ok) {
+        toast.error(res.error === "credits" ? "AI-tegoed is op" : res.error === "unreadable" ? "Geen trade herkend in deze screenshot" : "Uitlezen mislukt, probeer opnieuw");
+        return;
+      }
+      const t = res.trade;
+      const num = (x: number | null) => (x == null ? undefined : String(x));
+      setV((p) => ({
+        ...p,
+        trade_date: t.date && /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date : p.trade_date,
+        instrument: t.instrument?.toUpperCase() ?? p.instrument,
+        direction: t.direction ?? p.direction,
+        entry: num(t.entry) ?? p.entry, stop_loss: num(t.stop_loss) ?? p.stop_loss,
+        take_profit: num(t.take_profit) ?? p.take_profit, exit_price: num(t.exit_price) ?? p.exit_price,
+        result_r: num(t.result_r) ?? p.result_r,
+        timeframe: t.timeframe && TIMEFRAMES.includes(t.timeframe) ? t.timeframe : p.timeframe,
+        ict_concepts: t.ict_concept && ICT_CONCEPTS.some((c) => c.key === t.ict_concept) && !p.ict_concepts.includes(t.ict_concept) ? [...p.ict_concepts, t.ict_concept] : p.ict_concepts,
+      }));
+      setUncertain(new Set(t.uncertain.map((k) => AI_FIELD[k] ?? k)));
+      toast.success(t.uncertain.length ? `Ingevuld — controleer ${t.uncertain.length} gemarkeerde veld(en)` : "Tradegegevens ingevuld");
+    } catch { toast.error("Uitlezen mislukt, probeer opnieuw"); }
+    finally { setReading(false); }
+  };
 
   useEffect(() => {
-    if (open) { setV(trade ? fromTrade(trade) : empty()); setErrors({}); setFile(null); setRemoveShot(false); setChecklist(trade ? stateFromSnapshot(trade.checklist) ?? EMPTY_CHECKLIST : readChecklist()); }
+    if (open) { setV(trade ? fromTrade(trade) : empty()); setErrors({}); setFile(null); setRemoveShot(false); setUncertain(new Set()); setChecklist(trade ? stateFromSnapshot(trade.checklist) ?? EMPTY_CHECKLIST : readChecklist()); }
   }, [open, trade]);
 
-  const set = <K extends keyof TradeFormValues>(k: K, val: TradeFormValues[K]) => setV((p) => ({ ...p, [k]: val }));
+  const set = <K extends keyof TradeFormValues>(k: K, val: TradeFormValues[K]) => {
+    setV((p) => ({ ...p, [k]: val }));
+    setUncertain((u) => { if (!u.has(k)) return u; const n = new Set(u); n.delete(k); return n; });
+  };
 
   // Suggest R from entry/stop/exit when the user hasn't typed one.
   const suggestedR = (() => {
@@ -119,6 +163,20 @@ export function TradeFormDialog({ open, onOpenChange, trade }: { open: boolean; 
           <DialogTitle>{trade ? "Edit trade" : "Add trade"}</DialogTitle>
           <DialogDescription>Record what actually happened. Results are entered in R multiples.</DialogDescription>
         </DialogHeader>
+        <label
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) analyze(f); }}
+          onPaste={(e) => { const f = e.clipboardData.files[0]; if (f) analyze(f); }}
+          tabIndex={0}
+          className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-cyan/50 bg-cyan/5 p-4 text-sm hover:bg-cyan/10">
+          <Sparkles className={cn("size-5 text-cyan", reading && "animate-pulse")} />
+          <div className="flex-1">
+            <div className="font-medium">{reading ? "Screenshot wordt uitgelezen…" : "Vul in vanuit screenshot"}</div>
+            <div className="text-xs text-muted-foreground">Sleep, plak (Ctrl+V) of klik om een chart- of positiescreenshot te kiezen. Onzekere velden worden gemarkeerd.</div>
+          </div>
+          <input type="file" accept="image/*" className="hidden" disabled={reading} onChange={(e) => { const f = e.target.files?.[0]; if (f) analyze(f); e.target.value = ""; }} />
+        </label>
+        <UncertainCtx.Provider value={uncertain}>
         <form className="grid grid-cols-2 gap-4 md:grid-cols-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
           <Field id="trade_date" error={errors["trade_date"]} label="Date"><Input id="trade_date" type="date" value={v.trade_date} onChange={(e) => set("trade_date", e.target.value)} /></Field>
           <Field id="instrument" error={errors["instrument"]} label="Instrument"><Input id="instrument" placeholder="e.g. NQ, EURUSD" value={v.instrument} onChange={(e) => set("instrument", e.target.value)} /></Field>
@@ -155,7 +213,7 @@ export function TradeFormDialog({ open, onOpenChange, trade }: { open: boolean; 
             )}
           </Field>
           <div className="col-span-full space-y-2">
-            <Label className="text-xs text-muted-foreground">ICT concepts present</Label>
+            <Label className="text-xs text-muted-foreground">ICT concepts present{uncertain.has("ict_concepts") && <span className="ml-1 text-cyan">· controleer (AI onzeker)</span>}</Label>
             <div className="flex flex-wrap gap-2">
               {ICT_CONCEPTS.map((c) => {
                 const on = v.ict_concepts.includes(c.key);
@@ -190,6 +248,7 @@ export function TradeFormDialog({ open, onOpenChange, trade }: { open: boolean; 
             <Button type="submit" variant="hero" disabled={save.isPending}>{save.isPending ? "Saving…" : trade ? "Save changes" : "Add trade"}</Button>
           </DialogFooter>
         </form>
+        </UncertainCtx.Provider>
       </DialogContent>
     </Dialog>
   );
