@@ -2,7 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
-  LayoutDashboard, LineChart, BookOpen, BarChart3, Crosshair, ListChecks, Library, Settings, LogOut,
+  LayoutDashboard, LineChart, BookOpen, BarChart3, Crosshair, ListChecks, Library, Settings, LogOut, Bot,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader,
@@ -19,6 +19,7 @@ const NAV = [
   { title: "ICT Analysis", url: "/ict-analysis", icon: Crosshair },
   { title: "ICT Checklist", url: "/checklist", icon: ListChecks },
   { title: "ICT Glossary", url: "/glossary", icon: Library },
+  { title: "AI Coach", url: "/coach", icon: Bot },
   { title: "Settings", url: "/settings", icon: Settings },
 ] as const;
 
