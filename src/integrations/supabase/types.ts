@@ -16,7 +16,7 @@ export type Database = {
     Tables: {
       trades: {
         Row: {
-          checklist: Json
+          checklist: NonNullable<Json>
           closed_at: string | null
           created_at: string
           direction: string
@@ -41,8 +41,9 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          checklist?: Json
+          checklist?: NonNullable<Json>
           closed_at?: string | null
           created_at?: string
           direction: string
@@ -68,7 +69,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
-          checklist?: Json
+          checklist?: NonNullable<Json>
           closed_at?: string | null
           created_at?: string
           direction?: string
@@ -101,6 +102,7 @@ export type Database = {
           user_id: string
           watchlist: Json | null
         }
+        ComputedFields: never
         Insert: {
           updated_at?: string
           user_id?: string
