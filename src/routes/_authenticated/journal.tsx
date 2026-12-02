@@ -2,12 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BookOpen, Upload, Download, Image, Pencil, Plus, Trash2 } from "lucide-react";
+import { BookOpen, Upload, Download, Image, Pencil, Plus, Trash2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState, PageHeader, Panel, RValue } from "@/components/app/ui";
 import { TradeFormDialog } from "@/components/app/TradeFormDialog";
+import { TradeReviewDialog } from "@/components/app/TradeReviewDialog";
 import { ImportDialog } from "@/components/app/ImportDialog";
 import { ConceptLink } from "@/components/concepts/ConceptLink";
 import { TAG_TO_CONCEPT } from "@/data/ictConcepts";
@@ -32,6 +33,7 @@ function Journal() {
   const [open, setOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<Trade | null>(null);
+  const [reviewing, setReviewing] = useState<Trade | null>(null);
   const [q, setQ] = useState(""); const [inst, setInst] = useState("all"); const [setup, setSetup] = useState("all");
   const [from, setFrom] = useState(""); const [to, setTo] = useState("");
   const instruments = [...new Set(trades.map((t) => t.instrument))];
@@ -88,12 +90,14 @@ function Journal() {
                 <td className="max-w-48 truncate px-2 text-xs text-muted-foreground" title={t.notes ?? ""}>{t.notes}</td>
                 <td className="whitespace-nowrap px-2 text-right">
                   {t.screenshot_path && <Button size="icon" variant="ghost" aria-label="Screenshot" onClick={() => openShot(t.screenshot_path!)}><Image /></Button>}
+                  <Button size="icon" variant="ghost" aria-label="AI-analyse" title="AI-analyse" onClick={() => setReviewing(t)}><Sparkles className="text-cyan" /></Button>
                   <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => { setEditing(t); setOpen(true); }}><Pencil /></Button>
                   <Button size="icon" variant="ghost" aria-label="Delete" onClick={() => confirm("Delete this trade?") && del.mutate(t)}><Trash2 /></Button>
                 </td></tr>))}</tbody></table></div>
         )}
       </Panel>
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} existing={trades} />
+      <TradeReviewDialog trade={reviewing} onOpenChange={(o) => !o && setReviewing(null)} />
       <TradeFormDialog open={open} onOpenChange={setOpen} trade={editing} />
     </>
   );
