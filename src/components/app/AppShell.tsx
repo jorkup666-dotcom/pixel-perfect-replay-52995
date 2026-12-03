@@ -2,7 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
-  LayoutDashboard, LineChart, BookOpen, BarChart3, Crosshair, ListChecks, Library, Settings, LogOut, Bot,
+  LayoutDashboard, LineChart, BookOpen, CalendarDays, BarChart3, Crosshair, ListChecks, Library, Settings, LogOut, Bot,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader,
@@ -15,6 +15,7 @@ const NAV = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Chart", url: "/chart", icon: LineChart },
   { title: "Trade Journal", url: "/journal", icon: BookOpen },
+  { title: "P&L Calendar", url: "/calendar", icon: CalendarDays },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
   { title: "ICT Analysis", url: "/ict-analysis", icon: Crosshair },
   { title: "ICT Checklist", url: "/checklist", icon: ListChecks },
