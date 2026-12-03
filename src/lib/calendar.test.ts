@@ -20,12 +20,18 @@ describe("trading calendar", () => {
 
   it("keeps days separate and flags trades without a currency P&L", () => {
     const days = dailyPnlByDate(trades);
-    expect(days.get("2026-12-02")).toMatchObject({ trades: 1, totalR: 1.5, pnl: null, missingPnl: 1 });
+    expect(days.get("2026-12-02")).toMatchObject({
+      trades: 1,
+      totalR: 1.5,
+      pnl: null,
+      missingPnl: 1,
+    });
     expect(days.get("2026-12-01")?.totalR).toBe(1);
   });
 
   it("builds Monday-first month grids and navigates across year boundaries", () => {
     expect(calendarDates("2026-12").filter(Boolean)).toHaveLength(31);
+    expect(calendarDates("2026-12")).toHaveLength(35);
     expect(calendarDates("2026-12")[0]).toBeNull();
     expect(calendarDates("2026-12")[1]).toBe("2026-12-01");
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");

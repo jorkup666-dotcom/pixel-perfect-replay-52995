@@ -2,11 +2,31 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
-  LayoutDashboard, LineChart, BookOpen, CalendarDays, BarChart3, Crosshair, ListChecks, Library, Settings, LogOut, Bot,
+  LayoutDashboard,
+  LineChart,
+  BookOpen,
+  CalendarDays,
+  BarChart3,
+  Crosshair,
+  ListChecks,
+  Library,
+  Settings,
+  LogOut,
+  Bot,
 } from "lucide-react";
 import {
-  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader,
-  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, useSidebar,
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "./Logo";
@@ -49,8 +69,12 @@ function AppSidebar() {
             <SidebarMenu className="gap-1">
               {NAV.map((item) => (
                 <SidebarMenuItem key={item.url}>
-                  <SidebarMenuButton asChild isActive={path === item.url} tooltip={item.title}
-                    className="h-10 data-[active=true]:bg-sidebar-accent data-[active=true]:text-cyan">
+                  <SidebarMenuButton
+                    asChild
+                    isActive={path === item.url}
+                    tooltip={item.title}
+                    className="h-10 data-[active=true]:bg-sidebar-accent data-[active=true]:text-cyan"
+                  >
                     <Link to={item.url}>
                       <item.icon />
                       <span>{item.title}</span>
@@ -65,7 +89,11 @@ function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={signOut} tooltip="Sign out" className="h-10 text-muted-foreground">
+            <SidebarMenuButton
+              onClick={signOut}
+              tooltip="Sign out"
+              className="h-10 text-muted-foreground"
+            >
               <LogOut />
               <span>Sign out</span>
             </SidebarMenuButton>

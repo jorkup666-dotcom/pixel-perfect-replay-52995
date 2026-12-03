@@ -17,13 +17,17 @@ const round = (value: number) => Math.round((value + Number.EPSILON) * 100) / 10
 
 export function summarizeDay(date: string, trades: CalendarTrade[]): DailyPnl {
   const dayTrades = trades.filter((trade) => trade.trade_date === date);
-  const knownPnl = dayTrades.filter((trade) => trade.pnl != null && Number.isFinite(Number(trade.pnl)));
+  const knownPnl = dayTrades.filter(
+    (trade) => trade.pnl != null && Number.isFinite(Number(trade.pnl)),
+  );
 
   return {
     date,
     trades: dayTrades.length,
     totalR: round(dayTrades.reduce((sum, trade) => sum + Number(trade.result_r), 0)),
-    pnl: knownPnl.length ? round(knownPnl.reduce((sum, trade) => sum + Number(trade.pnl), 0)) : null,
+    pnl: knownPnl.length
+      ? round(knownPnl.reduce((sum, trade) => sum + Number(trade.pnl), 0))
+      : null,
     missingPnl: dayTrades.length - knownPnl.length,
   };
 }
@@ -39,7 +43,13 @@ export function monthPart(date: Date): string {
 
 export function shiftMonth(month: string, amount: number): string {
   const [year, monthNumber] = month.split("-").map(Number);
-  return monthPart(new Date((year ?? 1970) + Math.floor(((monthNumber ?? 1) - 1 + amount) / 12), ((monthNumber ?? 1) - 1 + amount + 1200) % 12, 1));
+  return monthPart(
+    new Date(
+      (year ?? 1970) + Math.floor(((monthNumber ?? 1) - 1 + amount) / 12),
+      ((monthNumber ?? 1) - 1 + amount + 1200) % 12,
+      1,
+    ),
+  );
 }
 
 export function calendarDates(month: string): (string | null)[] {
@@ -48,10 +58,10 @@ export function calendarDates(month: string): (string | null)[] {
   const mondayOffset = (first.getUTCDay() + 6) % 7;
   const daysInMonth = new Date(Date.UTC(year ?? 1970, monthNumber ?? 1, 0)).getUTCDate();
 
-  return Array.from({ length: 42 }, (_, index) => {
+  const cellCount = Math.ceil((mondayOffset + daysInMonth) / 7) * 7;
+
+  return Array.from({ length: cellCount }, (_, index) => {
     const day = index - mondayOffset + 1;
-    return day > 0 && day <= daysInMonth
-      ? `${month}-${String(day).padStart(2, "0")}`
-      : null;
+    return day > 0 && day <= daysInMonth ? `${month}-${String(day).padStart(2, "0")}` : null;
   });
 }
