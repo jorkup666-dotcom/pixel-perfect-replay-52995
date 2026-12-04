@@ -117,6 +117,18 @@ function Settings() {
           </form>
         </Panel>
 
+        <Panel title="Theme">
+          <div className="grid grid-cols-3 gap-2">
+            {([["navy", "Navy (dark)", "#0f1a2e"], ["mono", "Black & white", "#000000"], ["warm", "Warm light", "#f6efe3"]] as const).map(([v, label, bg]) => (
+              <button key={v} type="button" onClick={() => set("theme", v)} aria-pressed={p.theme === v}
+                className={`rounded-lg border-2 p-2 text-left text-xs ${p.theme === v ? "border-primary" : "border-border"}`}>
+                <span className="mb-2 block h-8 rounded-md border" style={{ background: bg }} />
+                {label}
+              </button>
+            ))}
+          </div>
+        </Panel>
+
         <Panel title="Accent colour">
           <div className="flex flex-wrap items-center gap-2">
             {ACCENTS.map((c) => (

@@ -12,6 +12,7 @@ export interface Prefs {
   riskValue: number;
   accountSize: number;
   accent: string;
+  theme: "navy" | "mono" | "warm";
   killZones: KillZone[];
 }
 
@@ -26,6 +27,7 @@ export const DEFAULT_PREFS: Prefs = {
   riskValue: 1,
   accountSize: 10000,
   accent: "#2563EB",
+  theme: "navy",
   killZones: [
     { name: "Asia", start: "20:00", end: "00:00" },
     { name: "London", start: "02:00", end: "05:00" },
@@ -47,14 +49,20 @@ export function writePrefs(p: Partial<Prefs>) {
   localStorage.setItem(KEY, JSON.stringify(next));
   window.dispatchEvent(new Event(EVT));
   applyAccent(next.accent);
+  applyTheme(next.theme);
 }
 
-export function clearPrefs() { localStorage.removeItem(KEY); window.dispatchEvent(new Event(EVT)); applyAccent(DEFAULT_PREFS.accent); }
+export function clearPrefs() { localStorage.removeItem(KEY); window.dispatchEvent(new Event(EVT)); applyAccent(DEFAULT_PREFS.accent); applyTheme(DEFAULT_PREFS.theme); }
 
 export function applyAccent(hex: string) {
   if (typeof document === "undefined") return;
   document.documentElement.style.setProperty("--primary", hex);
   document.documentElement.style.setProperty("--ring", hex);
+}
+
+export function applyTheme(theme: Prefs["theme"]) {
+  if (typeof document === "undefined") return;
+  document.documentElement.dataset["theme"] = theme;
 }
 
 /** Risk amount per trade in account currency. */

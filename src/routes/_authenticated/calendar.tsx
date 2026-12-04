@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_authenticated/calendar")({
   component: CalendarPage,
 });
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Week"];
 
 function money(value: number | null, currency: string) {
   if (value == null) return "—";
@@ -83,6 +83,70 @@ function CalendarPage() {
     setSelectedDate(todayDate);
   }
 
+  function renderDay(date: string | null, index: number) {
+                  if (!date)
+                    return (
+                      <div
+                        key={`empty-${index}`}
+                        className="min-h-24 bg-background/60 sm:min-h-28"
+                      />
+                    );
+                  const day = days.get(date);
+                  const isSelected = date === activeDate;
+                  const isToday = date === todayDate;
+                  return (
+                    <button
+                      key={date}
+                      type="button"
+                      aria-pressed={isSelected}
+                      aria-label={`${formatDate(date, prefs)}: ${day?.trades ?? 0} trades, ${money(day?.pnl ?? null, prefs.currency)}, ${fmtR(day?.totalR)}`}
+                      onClick={() => setSelectedDate(date)}
+                      className={cn(
+                        "min-h-24 bg-card p-1 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-28 sm:p-2",
+                        day && (day.pnl ?? day.totalR) > 0 && "bg-success/15 hover:bg-success/25",
+                        day && (day.pnl ?? day.totalR) < 0 && "bg-loss/15 hover:bg-loss/25",
+                        isSelected && "ring-2 ring-inset ring-primary",
+                      )}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={cn(
+                            "num text-xs",
+                            isToday &&
+                              "grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground",
+                          )}
+                        >
+                          {Number(date.slice(-2))}
+                        </span>
+                        {day && (
+                          <span className="hidden text-[10px] text-muted-foreground sm:inline">
+                            {day.trades} {day.trades === 1 ? "trade" : "trades"}
+                          </span>
+                        )}
+                      </div>
+                      {day && (
+                        <div className="mt-3 space-y-1">
+                          <div
+                            className={cn(
+                              "num text-xs font-bold break-words sm:text-base",
+                              (day.pnl ?? 0) > 0
+                                ? "text-success"
+                                : (day.pnl ?? 0) < 0
+                                  ? "text-loss"
+                                  : "text-muted-foreground",
+                            )}
+                          >
+                            {money(day.pnl, prefs.currency)}
+                          </div>
+                          <div className="text-[11px]">
+                            <RValue r={day.totalR} />
+                          </div>
+                        </div>
+                      )}
+                    </button>
+                  );
+  }
+
   return (
     <>
       <PageHeader
@@ -97,7 +161,7 @@ function CalendarPage() {
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
-          label="Month P&L"
+          label="Money made"
           value={money(monthPnl, prefs.currency)}
           tone={(monthPnl ?? 0) > 0 ? "pos" : (monthPnl ?? 0) < 0 ? "neg" : "neutral"}
           hint={
@@ -142,72 +206,25 @@ function CalendarPage() {
           </div>
           <div className="overflow-x-auto">
             <div>
-              <div className="grid grid-cols-7 border-b pb-2 text-center text-[10px] font-medium uppercase tracking-wider text-muted-foreground sm:text-xs">
+              <div className="grid grid-cols-8 border-b pb-2 text-center text-[10px] font-medium uppercase tracking-wider text-muted-foreground sm:text-xs">
                 {WEEKDAYS.map((day) => (
                   <div key={day}>{day}</div>
                 ))}
               </div>
-              <div className="grid grid-cols-7 gap-px overflow-hidden rounded-b-lg border-x border-b bg-border">
-                {calendarDates(visibleMonth).map((date, index) => {
-                  if (!date)
-                    return (
-                      <div
-                        key={`empty-${index}`}
-                        className="min-h-24 bg-background/60 sm:min-h-28"
-                      />
-                    );
-                  const day = days.get(date);
-                  const isSelected = date === activeDate;
-                  const isToday = date === todayDate;
-                  return (
-                    <button
-                      key={date}
-                      type="button"
-                      aria-pressed={isSelected}
-                      aria-label={`${formatDate(date, prefs)}: ${day?.trades ?? 0} trades, ${money(day?.pnl ?? null, prefs.currency)}, ${fmtR(day?.totalR)}`}
-                      onClick={() => setSelectedDate(date)}
-                      className={cn(
-                        "min-h-24 bg-card p-1 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-28 sm:p-2",
-                        isSelected && "bg-muted ring-2 ring-inset ring-primary",
-                      )}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span
-                          className={cn(
-                            "num text-xs",
-                            isToday &&
-                              "grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground",
-                          )}
-                        >
-                          {Number(date.slice(-2))}
-                        </span>
-                        {day && (
-                          <span className="hidden text-[10px] text-muted-foreground sm:inline">
-                            {day.trades} {day.trades === 1 ? "trade" : "trades"}
-                          </span>
-                        )}
-                      </div>
-                      {day && (
-                        <div className="mt-3 space-y-1">
-                          <div
-                            className={cn(
-                              "num text-[10px] font-semibold break-words sm:text-xs",
-                              (day.pnl ?? 0) > 0
-                                ? "text-success"
-                                : (day.pnl ?? 0) < 0
-                                  ? "text-loss"
-                                  : "text-muted-foreground",
-                            )}
-                          >
-                            {money(day.pnl, prefs.currency)}
-                          </div>
-                          <div className="text-[11px]">
-                            <RValue r={day.totalR} />
-                          </div>
-                        </div>
-                      )}
-                    </button>
-                  );
+              <div className="grid grid-cols-8 gap-px overflow-hidden rounded-b-lg border-x border-b bg-border">
+                {calendarDates(visibleMonth).flatMap((date, index, all) => {
+                  const cell = renderDay(date, index);
+                  if (index % 7 !== 6) return [cell];
+                  const week = all.slice(index - 6, index + 1).flatMap((d) => (d && days.get(d) ? [days.get(d)!] : []));
+                  const weekPnl = week.some((d) => d.pnl != null) ? week.reduce((s, d) => s + (d.pnl ?? 0), 0) : null;
+                  const weekR = week.reduce((s, d) => s + d.totalR, 0);
+                  return [cell, (
+                    <div key={`week-${index}`} className="flex min-h-24 flex-col justify-center bg-muted/40 p-1 text-center sm:min-h-28 sm:p-2">
+                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Week {Math.floor(index / 7) + 1}</div>
+                      <div className={cn("num mt-1 text-xs font-bold sm:text-sm", (weekPnl ?? 0) > 0 ? "text-success" : (weekPnl ?? 0) < 0 ? "text-loss" : "text-muted-foreground")}>{money(weekPnl, prefs.currency)}</div>
+                      <div className="text-[11px]">{week.length ? <RValue r={weekR} /> : null}</div>
+                    </div>
+                  )];
                 })}
               </div>
             </div>

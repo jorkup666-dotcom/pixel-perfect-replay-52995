@@ -13,7 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ConceptProvider } from "@/components/concepts/ConceptProvider";
-import { applyAccent, readPrefs } from "@/lib/prefs";
+import { applyAccent, applyTheme, readPrefs } from "@/lib/prefs";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -129,7 +129,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
 
-  useEffect(() => { applyAccent(readPrefs().accent); }, []);
+  useEffect(() => { const p = readPrefs(); applyAccent(p.accent); applyTheme(p.theme); }, []);
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
