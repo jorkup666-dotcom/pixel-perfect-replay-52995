@@ -12,7 +12,6 @@ import {
   Library,
   Settings,
   LogOut,
-  Bot,
 } from "lucide-react";
 import {
   Sidebar,
@@ -30,6 +29,7 @@ import {
 } from "@/components/ui/sidebar";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "./Logo";
+import { SupportBot } from "./SupportBot";
 
 const NAV = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
@@ -40,7 +40,6 @@ const NAV = [
   { title: "ICT Analysis", url: "/ict-analysis", icon: Crosshair },
   { title: "ICT Checklist", url: "/checklist", icon: ListChecks },
   { title: "ICT Glossary", url: "/glossary", icon: Library },
-  { title: "AI Coach", url: "/coach", icon: Bot },
   { title: "Settings", url: "/settings", icon: Settings },
 ] as const;
 
@@ -119,6 +118,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">{children}</main>
         </div>
       </div>
+      <SupportBot />
     </SidebarProvider>
   );
 }
