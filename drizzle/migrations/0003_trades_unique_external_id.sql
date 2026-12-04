@@ -1,0 +1,1 @@
+ALTER TABLE public.trades ADD CONSTRAINT trades_user_external_id_key UNIQUE (user_id, external_id);
