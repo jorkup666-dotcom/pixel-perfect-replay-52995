@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EmptyState, PageHeader, Panel, RValue, StatCard } from "@/components/app/ui";
+import { EmptyState, PageHeader, Panel, StatCard } from "@/components/app/ui";
+import { ImportDialog } from "@/components/app/ImportDialog";
 import { calendarDates, dailyPnlByDate, monthPart, shiftMonth, summarizeDay } from "@/lib/calendar";
 import { formatDate, usePrefs } from "@/lib/prefs";
-import { fmtR, tradesQuery } from "@/lib/trades";
+import { tradesQuery } from "@/lib/trades";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/calendar")({
@@ -50,6 +51,7 @@ function CalendarPage() {
   const latestTradeDate = trades[0]?.trade_date;
   const [monthCursor, setMonthCursor] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const visibleMonth = monthCursor ?? latestTradeDate?.slice(0, 7) ?? monthPart(today);
   const days = useMemo(() => dailyPnlByDate(trades), [trades]);
   const monthTrades = useMemo(
@@ -67,9 +69,8 @@ function CalendarPage() {
   const monthPnl = monthPnlTrades.length
     ? monthPnlTrades.reduce((sum, trade) => sum + Number(trade.pnl), 0)
     : null;
-  const monthR = monthTrades.reduce((sum, trade) => sum + Number(trade.result_r), 0);
   const winningDays = [...new Set(monthTrades.map((trade) => trade.trade_date))].filter(
-    (date) => (days.get(date)?.totalR ?? 0) > 0,
+    (date) => (days.get(date)?.pnl ?? 0) > 0,
   ).length;
   const tradingDays = new Set(monthTrades.map((trade) => trade.trade_date)).size;
 
@@ -84,67 +85,59 @@ function CalendarPage() {
   }
 
   function renderDay(date: string | null, index: number) {
-                  if (!date)
-                    return (
-                      <div
-                        key={`empty-${index}`}
-                        className="min-h-24 bg-background/60 sm:min-h-28"
-                      />
-                    );
-                  const day = days.get(date);
-                  const isSelected = date === activeDate;
-                  const isToday = date === todayDate;
-                  return (
-                    <button
-                      key={date}
-                      type="button"
-                      aria-pressed={isSelected}
-                      aria-label={`${formatDate(date, prefs)}: ${day?.trades ?? 0} trades, ${money(day?.pnl ?? null, prefs.currency)}, ${fmtR(day?.totalR)}`}
-                      onClick={() => setSelectedDate(date)}
-                      className={cn(
-                        "min-h-24 bg-card p-1 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-28 sm:p-2",
-                        day && (day.pnl ?? day.totalR) > 0 && "bg-success/15 hover:bg-success/25",
-                        day && (day.pnl ?? day.totalR) < 0 && "bg-loss/15 hover:bg-loss/25",
-                        isSelected && "ring-2 ring-inset ring-primary",
-                      )}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span
-                          className={cn(
-                            "num text-xs",
-                            isToday &&
-                              "grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground",
-                          )}
-                        >
-                          {Number(date.slice(-2))}
-                        </span>
-                        {day && (
-                          <span className="hidden text-[10px] text-muted-foreground sm:inline">
-                            {day.trades} {day.trades === 1 ? "trade" : "trades"}
-                          </span>
-                        )}
-                      </div>
-                      {day && (
-                        <div className="mt-3 space-y-1">
-                          <div
-                            className={cn(
-                              "num text-xs font-bold break-words sm:text-base",
-                              (day.pnl ?? 0) > 0
-                                ? "text-success"
-                                : (day.pnl ?? 0) < 0
-                                  ? "text-loss"
-                                  : "text-muted-foreground",
-                            )}
-                          >
-                            {money(day.pnl, prefs.currency)}
-                          </div>
-                          <div className="text-[11px]">
-                            <RValue r={day.totalR} />
-                          </div>
-                        </div>
-                      )}
-                    </button>
-                  );
+    if (!date)
+      return <div key={`empty-${index}`} className="min-h-24 bg-background/60 sm:min-h-28" />;
+    const day = days.get(date);
+    const isSelected = date === activeDate;
+    const isToday = date === todayDate;
+    return (
+      <button
+        key={date}
+        type="button"
+        aria-pressed={isSelected}
+        aria-label={`${formatDate(date, prefs)}: ${day?.trades ?? 0} trades, ${money(day?.pnl ?? null, prefs.currency)}`}
+        onClick={() => setSelectedDate(date)}
+        className={cn(
+          "min-h-24 bg-card p-1 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-28 sm:p-2",
+          day?.pnl != null && day.pnl > 0 && "bg-success/15 hover:bg-success/25",
+          day?.pnl != null && day.pnl < 0 && "bg-loss/15 hover:bg-loss/25",
+          isSelected && "ring-2 ring-inset ring-primary",
+        )}
+      >
+        <div className="flex items-center justify-between">
+          <span
+            className={cn(
+              "num text-xs",
+              isToday &&
+                "grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground",
+            )}
+          >
+            {Number(date.slice(-2))}
+          </span>
+          {day && (
+            <span className="hidden text-[10px] text-muted-foreground sm:inline">
+              {day.trades} {day.trades === 1 ? "trade" : "trades"}
+            </span>
+          )}
+        </div>
+        {day && (
+          <div className="mt-3 space-y-1">
+            <div
+              className={cn(
+                "num text-xs font-bold break-words sm:text-base",
+                (day.pnl ?? 0) > 0
+                  ? "text-success"
+                  : (day.pnl ?? 0) < 0
+                    ? "text-loss"
+                    : "text-muted-foreground",
+              )}
+            >
+              {money(day.pnl, prefs.currency)}
+            </div>
+          </div>
+        )}
+      </button>
+    );
   }
 
   return (
@@ -153,11 +146,26 @@ function CalendarPage() {
         title="P&L Calendar"
         subtitle="Your daily results and the trades behind them."
         actions={
-          <Button variant="outline" onClick={goToToday}>
-            Today
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="hero" onClick={() => setImportOpen(true)}>
+              <Upload /> Balansgeschiedenis importeren
+            </Button>
+            <Button variant="outline" onClick={goToToday}>
+              Today
+            </Button>
+          </div>
         }
       />
+
+      <div className="mb-6 rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm">
+        <p className="font-semibold">
+          Importeer je balance history voor je dagelijkse geldbedragen.
+        </p>
+        <p className="mt-1 text-muted-foreground">
+          Gebruik bij TradingView <b>Account History / Balance History</b>, of importeer je Vest
+          Markets CSV. Zo zie je per dag alleen hoeveel geld je hebt verdiend of verloren, niet R.
+        </p>
+      </div>
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
@@ -170,16 +178,8 @@ function CalendarPage() {
               : undefined
           }
         />
-        <StatCard
-          label="Month R"
-          value={fmtR(monthR)}
-          tone={monthR > 0 ? "pos" : monthR < 0 ? "neg" : "neutral"}
-        />
-        <StatCard
-          label="Trading days"
-          value={tradingDays}
-          hint={`${winningDays} profitable in R`}
-        />
+        <StatCard label="Profitable days" value={winningDays} />
+        <StatCard label="Trading days" value={tradingDays} />
         <StatCard label="Trades" value={monthTrades.length} />
       </div>
 
@@ -215,16 +215,35 @@ function CalendarPage() {
                 {calendarDates(visibleMonth).flatMap((date, index, all) => {
                   const cell = renderDay(date, index);
                   if (index % 7 !== 6) return [cell];
-                  const week = all.slice(index - 6, index + 1).flatMap((d) => (d && days.get(d) ? [days.get(d)!] : []));
-                  const weekPnl = week.some((d) => d.pnl != null) ? week.reduce((s, d) => s + (d.pnl ?? 0), 0) : null;
-                  const weekR = week.reduce((s, d) => s + d.totalR, 0);
-                  return [cell, (
-                    <div key={`week-${index}`} className="flex min-h-24 flex-col justify-center bg-muted/40 p-1 text-center sm:min-h-28 sm:p-2">
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Week {Math.floor(index / 7) + 1}</div>
-                      <div className={cn("num mt-1 text-xs font-bold sm:text-sm", (weekPnl ?? 0) > 0 ? "text-success" : (weekPnl ?? 0) < 0 ? "text-loss" : "text-muted-foreground")}>{money(weekPnl, prefs.currency)}</div>
-                      <div className="text-[11px]">{week.length ? <RValue r={weekR} /> : null}</div>
-                    </div>
-                  )];
+                  const week = all
+                    .slice(index - 6, index + 1)
+                    .flatMap((d) => (d && days.get(d) ? [days.get(d)!] : []));
+                  const weekPnl = week.some((d) => d.pnl != null)
+                    ? week.reduce((s, d) => s + (d.pnl ?? 0), 0)
+                    : null;
+                  return [
+                    cell,
+                    <div
+                      key={`week-${index}`}
+                      className="flex min-h-24 flex-col justify-center bg-muted/40 p-1 text-center sm:min-h-28 sm:p-2"
+                    >
+                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                        Week {Math.floor(index / 7) + 1}
+                      </div>
+                      <div
+                        className={cn(
+                          "num mt-1 text-xs font-bold sm:text-sm",
+                          (weekPnl ?? 0) > 0
+                            ? "text-success"
+                            : (weekPnl ?? 0) < 0
+                              ? "text-loss"
+                              : "text-muted-foreground",
+                        )}
+                      >
+                        {money(weekPnl, prefs.currency)}
+                      </div>
+                    </div>,
+                  ];
                 })}
               </div>
             </div>
@@ -233,27 +252,19 @@ function CalendarPage() {
         </Panel>
 
         <Panel title={formatDate(activeDate, prefs)} className="2xl:sticky 2xl:top-20">
-          <div className="mb-5 grid grid-cols-2 gap-3">
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <div className="text-xs text-muted-foreground">Daily P&L</div>
-              <div
-                className={cn(
-                  "num mt-1 font-semibold",
-                  (activeDay.pnl ?? 0) > 0
-                    ? "text-success"
-                    : (activeDay.pnl ?? 0) < 0
-                      ? "text-loss"
-                      : "",
-                )}
-              >
-                {money(activeDay.pnl, prefs.currency)}
-              </div>
-            </div>
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <div className="text-xs text-muted-foreground">Daily R</div>
-              <div className="mt-1 font-semibold">
-                <RValue r={activeDay.trades ? activeDay.totalR : null} />
-              </div>
+          <div className="mb-5 rounded-lg border bg-muted/30 p-3">
+            <div className="text-xs text-muted-foreground">Money made</div>
+            <div
+              className={cn(
+                "num mt-1 text-lg font-semibold",
+                (activeDay.pnl ?? 0) > 0
+                  ? "text-success"
+                  : (activeDay.pnl ?? 0) < 0
+                    ? "text-loss"
+                    : "",
+              )}
+            >
+              {money(activeDay.pnl, prefs.currency)}
             </div>
           </div>
           {activeDay.missingPnl > 0 && (
@@ -301,7 +312,6 @@ function CalendarPage() {
                     >
                       {money(trade.pnl, prefs.currency)}
                     </span>
-                    <RValue r={trade.result_r} />
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">
                     {trade.session} session · Entry {trade.entry}
@@ -317,6 +327,7 @@ function CalendarPage() {
           )}
         </Panel>
       </div>
+      <ImportDialog open={importOpen} onOpenChange={setImportOpen} existing={trades} />
     </>
   );
 }
